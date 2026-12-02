@@ -1,0 +1,410 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Employee Registration System</title>
+
+    <style>
+        body {
+            font-family: Arial, sans-serif;
+            background-color: #f2f4f7;
+            padding: 30px;
+        }
+
+        .container {
+            background: white;
+            padding: 25px;
+            width: 450px;
+            margin: auto;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px #ccc;
+        }
+
+        h2 {
+            text-align: center;
+            color: #333;
+        }
+
+        input {
+            width: 95%;
+            padding: 10px;
+            margin: 8px 0 15px;
+            box-sizing: border-box;
+        }
+
+        button {
+            color: white;
+            padding: 10px;
+            border: none;
+            border-radius: 4px;
+            cursor: pointer;
+        }
+
+        .submit-btn {
+            background-color: #1877d2;
+            width: 100%;
+            font-size: 15px;
+        }
+
+        .edit-btn {
+            background-color: #e69b18;
+            margin: 2px;
+        }
+
+        .delete-btn {
+            background-color: #d93636;
+            margin: 2px;
+        }
+
+        .cancel-btn {
+            background-color: #777;
+            width: 100%;
+            margin-top: 8px;
+        }
+
+        table {
+            margin-top: 30px;
+            width: 100%;
+            background: white;
+            border-collapse: collapse;
+        }
+
+        th, td {
+            border: 1px solid #ccc;
+            padding: 10px;
+            text-align: center;
+        }
+
+        th {
+            background-color: #1877d2;
+            color: white;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="container">
+
+    <h2>Employee Registration</h2>
+
+    <form id="employeeForm">
+
+        <label>Name</label>
+        <input type="text" id="name" required>
+
+        <label>Email</label>
+        <input type="email" id="email" required>
+
+        <label>Department</label>
+        <input type="text" id="department">
+
+        <label>Salary</label>
+        <input type="number" id="salary" min="0" required>
+
+        <button type="submit" class="submit-btn" id="submitButton">
+            Add Employee
+        </button>
+
+        <button type="button" class="cancel-btn"
+                id="cancelButton" style="display:none;"
+                onclick="cancelEdit()">
+            Cancel Edit
+        </button>
+
+    </form>
+
+</div>
+
+<h2>Employee Details</h2>
+
+<div class="table-container">
+
+    <table>
+        <thead>
+            <tr>
+                <th>ID</th>
+                <th>Name</th>
+                <th>Email</th>
+                <th>Department</th>
+                <th>Salary</th>
+                <th>Actions</th>
+            </tr>
+        </thead>
+
+        <tbody id="employeeList"></tbody>
+    </table>
+
+</div>
+
+<script>
+
+let editingEmployeeId = null;
+
+
+// LOAD AND DISPLAY EMPLOYEES
+
+async function loadEmployees() {
+
+    try {
+        const response = await fetch('/api/employees');
+
+        if (!response.ok) {
+            throw new Error('Unable to load employees');
+        }
+
+        const employees = await response.json();
+
+        const list = document.getElementById('employeeList');
+
+        list.innerHTML = '';
+
+        employees.forEach(emp => {
+
+            const row = document.createElement('tr');
+
+            [emp.id, emp.name, emp.email,
+             emp.department, emp.salary]
+            .forEach(value => {
+
+                const cell = document.createElement('td');
+
+                cell.textContent = value ?? '';
+
+                row.appendChild(cell);
+            });
+
+
+            // ACTIONS COLUMN
+
+            const actionsCell = document.createElement('td');
+
+
+            // EDIT BUTTON
+
+            const editButton = document.createElement('button');
+
+            editButton.textContent = 'Edit';
+
+            editButton.className = 'edit-btn';
+
+            editButton.addEventListener('click', function() {
+                editEmployee(emp);
+            });
+
+
+            // DELETE BUTTON
+
+            const deleteButton = document.createElement('button');
+
+            deleteButton.textContent = 'Delete';
+
+            deleteButton.className = 'delete-btn';
+
+            deleteButton.addEventListener('click', function() {
+                deleteEmployee(emp.id);
+            });
+
+
+            actionsCell.appendChild(editButton);
+
+            actionsCell.appendChild(deleteButton);
+
+            row.appendChild(actionsCell);
+
+            list.appendChild(row);
+
+        });
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert('Unable to load employee details.');
+
+    }
+}
+
+
+// ADD OR UPDATE EMPLOYEE
+
+document.getElementById('employeeForm')
+.addEventListener('submit', async function(event) {
+
+    event.preventDefault();
+
+    const employee = {
+
+        name: document.getElementById('name').value,
+
+        email: document.getElementById('email').value,
+
+        department: document.getElementById('department').value,
+
+        salary: Number(document.getElementById('salary').value)
+
+    };
+
+
+    let url = '/api/employees';
+
+    let method = 'POST';
+
+
+    // IF EDITING, USE PUT
+
+    if (editingEmployeeId !== null) {
+
+        url = '/api/employees/' + editingEmployeeId;
+
+        method = 'PUT';
+
+    }
+
+
+    try {
+
+        const response = await fetch(url, {
+
+            method: method,
+
+            headers: {
+                'Content-Type': 'application/json'
+            },
+
+            body: JSON.stringify(employee)
+
+        });
+
+
+        if (response.ok) {
+
+            if (editingEmployeeId !== null) {
+
+                alert('Employee updated successfully!');
+
+            } else {
+
+                alert('Employee registered successfully!');
+
+            }
+
+            cancelEdit();
+
+            loadEmployees();
+
+        } else {
+
+            alert('Something went wrong!');
+
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert('Server connection failed!');
+
+    }
+
+});
+
+
+// EDIT EMPLOYEE
+
+function editEmployee(emp) {
+
+    editingEmployeeId = emp.id;
+
+    document.getElementById('name').value = emp.name;
+
+    document.getElementById('email').value = emp.email;
+
+    document.getElementById('department').value = emp.department || '';
+
+    document.getElementById('salary').value = emp.salary;
+
+    document.getElementById('submitButton').textContent = 'Update Employee';
+
+    document.getElementById('cancelButton').style.display = 'block';
+
+    window.scrollTo(0, 0);
+
+}
+
+
+// CANCEL EDIT
+
+function cancelEdit() {
+
+    editingEmployeeId = null;
+
+    document.getElementById('employeeForm').reset();
+
+    document.getElementById('submitButton').textContent = 'Add Employee';
+
+    document.getElementById('cancelButton').style.display = 'none';
+
+}
+
+
+// DELETE EMPLOYEE
+
+async function deleteEmployee(id) {
+
+    const confirmDelete = confirm(
+        'Are you sure you want to delete this employee?'
+    );
+
+    if (!confirmDelete) {
+        return;
+    }
+
+    try {
+
+        const response = await fetch('/api/employees/' + id, {
+
+            method: 'DELETE'
+
+        });
+
+
+        if (response.ok) {
+
+            alert('Employee deleted successfully!');
+
+            if (editingEmployeeId === id) {
+                cancelEdit();
+            }
+
+            loadEmployees();
+
+        } else {
+
+            alert('Unable to delete employee!');
+
+        }
+
+    } catch (error) {
+
+        console.error(error);
+
+        alert('Server connection failed!');
+
+    }
+
+}
+
+
+// LOAD EMPLOYEES WHEN PAGE OPENS
+
+loadEmployees();
+
+</script>
+
+</body>
+</html>
